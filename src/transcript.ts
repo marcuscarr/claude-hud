@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as readline from 'readline';
-import type { TranscriptData, ToolEntry, AgentEntry, TodoItem } from './types.js';
+import type { TranscriptData, ToolEntry, AgentEntry, AgentMember, TodoItem } from './types.js';
 
 interface TranscriptLine {
   timestamp?: string;
@@ -107,6 +107,19 @@ function processEntry(
           type: (input?.subagent_type as string) ?? 'unknown',
           model: (input?.model as string) ?? undefined,
           description: (input?.description as string) ?? undefined,
+          status: 'running',
+          startTime: timestamp,
+        };
+        agentMap.set(block.id, agentEntry);
+      } else if (block.name === 'TeamCreate') {
+        const input = block.input as Record<string, unknown>;
+        const rawAgents = Array.isArray(input?.agents) ? (input.agents as Array<Record<string, unknown>>) : [];
+        const members: AgentMember[] = rawAgents.map(a => ({ model: a.model as string | undefined }));
+        const agentEntry: AgentEntry = {
+          id: block.id,
+          type: 'team',
+          members,
+          description: typeof input?.description === 'string' ? input.description : `${members.length} agents`,
           status: 'running',
           startTime: timestamp,
         };

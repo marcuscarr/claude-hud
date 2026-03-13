@@ -31,10 +31,15 @@ export interface ToolEntry {
   endTime?: Date;
 }
 
+export interface AgentMember {
+  model?: string;
+}
+
 export interface AgentEntry {
   id: string;
   type: string;
   model?: string;
+  members?: AgentMember[];
   description?: string;
   status: 'running' | 'completed';
   startTime: Date;

@@ -346,6 +346,86 @@ test('parseTranscript handles edge-case lines and error statuses', async () => {
   }
 });
 
+test('parseTranscript parses TeamCreate with member models', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-'));
+  const filePath = path.join(dir, 'team.jsonl');
+  const lines = [
+    JSON.stringify({
+      timestamp: '2024-01-01T00:00:00.000Z',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'team-1',
+            name: 'TeamCreate',
+            input: {
+              description: 'Research and implement',
+              agents: [
+                { model: 'claude-opus-4-5', subagent_type: 'general' },
+                { model: 'claude-haiku-4-5', subagent_type: 'general' },
+                { model: 'claude-haiku-4-5', subagent_type: 'general' },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+    JSON.stringify({
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: 'team-1' }],
+      },
+    }),
+  ];
+
+  await writeFile(filePath, lines.join('\n'), 'utf8');
+
+  try {
+    const result = await parseTranscript(filePath);
+    assert.equal(result.agents.length, 1);
+    const team = result.agents[0];
+    assert.equal(team.type, 'team');
+    assert.equal(team.status, 'completed');
+    assert.equal(team.description, 'Research and implement');
+    assert.equal(team.members?.length, 3);
+    assert.equal(team.members?.[0].model, 'claude-opus-4-5');
+    assert.equal(team.members?.[1].model, 'claude-haiku-4-5');
+    assert.equal(team.members?.[2].model, 'claude-haiku-4-5');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseTranscript uses member count as description when TeamCreate has no description', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-'));
+  const filePath = path.join(dir, 'team-nodesc.jsonl');
+  const lines = [
+    JSON.stringify({
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'team-2',
+            name: 'TeamCreate',
+            input: {
+              agents: [{ model: 'claude-sonnet-4-5' }, { model: 'claude-sonnet-4-5' }],
+            },
+          },
+        ],
+      },
+    }),
+  ];
+
+  await writeFile(filePath, lines.join('\n'), 'utf8');
+
+  try {
+    const result = await parseTranscript(filePath);
+    assert.equal(result.agents.length, 1);
+    assert.equal(result.agents[0].description, '2 agents');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('parseTranscript returns undefined targets for unknown tools', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-'));
   const filePath = path.join(dir, 'unknown-tools.jsonl');

@@ -417,6 +417,67 @@ test('renderAgentsLine truncates long descriptions and formats elapsed time', ()
   assert.ok(line?.includes('1m'));
 });
 
+test('renderAgentsLine renders team with model summary', () => {
+  const ctx = baseContext();
+  ctx.transcript.agents = [
+    {
+      id: 'team-1',
+      type: 'team',
+      members: [
+        { model: 'opus' },
+        { model: 'haiku' },
+        { model: 'haiku' },
+      ],
+      description: 'Research and implement',
+      status: 'running',
+      startTime: new Date(0),
+    },
+  ];
+
+  const line = renderAgentsLine(ctx);
+  assert.ok(line?.includes('team'));
+  assert.ok(line?.includes('opus'));
+  assert.ok(line?.includes('haiku×2'));
+  assert.ok(line?.includes('Research and implement'));
+});
+
+test('renderAgentsLine renders team with no models gracefully', () => {
+  const ctx = baseContext();
+  ctx.transcript.agents = [
+    {
+      id: 'team-2',
+      type: 'team',
+      members: [{ model: undefined }, { model: undefined }],
+      description: '2 agents',
+      status: 'completed',
+      startTime: new Date(0),
+      endTime: new Date(5000),
+    },
+  ];
+
+  const line = renderAgentsLine(ctx);
+  assert.ok(line?.includes('team'));
+  assert.ok(line?.includes('2 agents'));
+  assert.ok(!stripAnsi(line ?? '').includes('['), 'should not show empty model brackets');
+});
+
+test('renderAgentsLine renders team with single repeated model', () => {
+  const ctx = baseContext();
+  ctx.transcript.agents = [
+    {
+      id: 'team-3',
+      type: 'team',
+      members: [{ model: 'sonnet' }, { model: 'sonnet' }, { model: 'sonnet' }],
+      description: 'parallel work',
+      status: 'running',
+      startTime: new Date(0),
+    },
+  ];
+
+  const line = renderAgentsLine(ctx);
+  assert.ok(line?.includes('sonnet×3'));
+});
+
 test('renderAgentsLine renders running agents with live elapsed time', () => {
   const ctx = baseContext();
   const originalNow = Date.now;
